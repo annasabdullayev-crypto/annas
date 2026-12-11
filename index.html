@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XAU/USD Signal Monitori</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 font-sans antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Yuqori Sarlavha va Boshqaruv Tugmalari -->
+    <header class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 font-extrabold text-sm border border-amber-500/30">
+            Au
+          </span>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">XAU/USD Jonli Signal Monitori</h1>
+          <span id="modePill" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            DEMO
+          </span>
+        </div>
+        <p id="statusLine" class="text-xs text-slate-400 mt-1">
+          10s sikl &bull; 1 so‘rov = 100 sham (1min) &bull; 4/5 indikator tasdig‘i
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="pauseResumeBtn" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Pauza
+        </button>
+        <button id="soundToggleBtn" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Ovoz: Yoqiq
+        </button>
+        <button id="vibrateToggleBtn" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Tebranish: Yoqiq
+        </button>
+        <button id="pushToggleBtn" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Push
+        </button>
+        <button id="voiceToggleBtn" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Nutq: Yoqiq
+        </button>
+        <button id="refreshNowBtn" type="button"
+          class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+          Yangilash
+        </button>
+      </div>
+    </header>
+
+    <!-- Xabar / Holat Banneri (alert() o'rniga) -->
+    <div id="infoBanner" class="hidden rounded-xl border px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3 bg-slate-900 border-slate-700 text-slate-200">
+      <span id="infoBannerText"></span>
+      <button id="closeBannerBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+        Yopish
+      </button>
+    </div>
+
+    <!-- Asosiy Ko'rsatkichlar: Narx, Hozirgi Holat, 5 Daqiqalik Prognoz -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Joriy Narx -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>XAU/USD Joriy Narx</span>
+          <span id="candleCountBadge" class="font-mono text-slate-300">0 / 100 sham</span>
+        </div>
+        <div class="my-2 flex items-baseline justify-between gap-2">
+          <span id="priceText" class="text-3xl font-extrabold font-mono text-white">----.--</span>
+          <span id="priceDeltaText" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">
+            +0.00%
+          </span>
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-slate-800/80">
+          <span id="timerText">Keyingi so‘rov: 10s</span>
+          <span id="creditsText">Kredit: 0/800</span>
+        </div>
+      </div>
+
+      <!-- Hozirgi Holat (4/5 Konsensus) -->
+      <div id="currentStateCard" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between transition-colors">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Hozirgi Holat (1m)</span>
+          <span id="consensusBadge" class="font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">
+            0 / 5
+          </span>
+        </div>
+        <div class="my-2">
+          <div id="currentSignalText" class="text-2xl font-extrabold tracking-tight text-slate-200">
+            NEYTRAL / KUTILMOQDA
+          </div>
+          <p id="currentSignalHint" class="text-xs text-slate-400 mt-0.5">
+            Kamida 4 ta indikator bir xil yo‘nalishda bo‘lishi kerak.
+          </p>
+        </div>
+        <div id="votesSummary" class="text-[11px] font-mono text-slate-300 pt-2 border-t border-slate-800/80">
+          BUY: 0 &bull; SELL: 0 &bull; NEYTRAL: 5
+        </div>
+      </div>
+
+      <!-- Keyingi 5 Daqiqalik Prognoz -->
+      <div id="forecastCard" class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 flex flex-col justify-between transition-colors">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>Keyingi 5 Daqiqalik Prognoz</span>
+          <span id="confidenceBadge" class="font-mono font-semibold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300">
+            Ishonch: --%
+          </span>
+        </div>
+        <div class="my-2">
+          <div id="forecastDirectionText" class="text-2xl font-extrabold tracking-tight text-slate-200">
+            KUTILMOQDA
+          </div>
+          <p id="forecastNoteText" class="text-xs text-slate-400 mt-0.5">
+            5 daqiqalik impuls va trend asosida prognoz.
+          </p>
+        </div>
+        <div id="tpSlText" class="text-[11px] font-mono text-slate-300 pt-2 border-t border-slate-800/80">
+          TP: --.-- | SL: --.--
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Ta Indikator Ro'yxati -->
+    <section class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold text-white">5 Ta Texnik Indikator (100 Sham Asosida)</h2>
+        <span id="lastUpdateClock" class="text-xs font-mono text-slate-400">--:--:--</span>
+      </div>
+
+      <div id="indicatorsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- JavaScript orqali to'ldiriladi -->
+      </div>
+    </section>
+
+    <!-- Sahifa Eng Pastidagi Qo'lda API Sozlash Bo'limi -->
+    <footer class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-white">Twelve Data API Sozlamalari</h2>
+          <p class="text-xs text-slate-400">
+            API manzil va kalitni qo‘lda kiriting. Kalit bo‘sh bo‘lsa, sahifa xavfsiz Demo rejimda ishlaydi.
+          </p>
+        </div>
+        <button id="useDemoBtn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          Demo rejimga o‘tish
+        </button>
+      </div>
+
+      <form id="apiForm" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-5">
+          <label for="apiUrlInput" class="block text-xs font-medium text-slate-300 mb-1">
+            Twelve Data API Manzil (URL)
+          </label>
+          <input id="apiUrlInput" type="url" required
+            placeholder="https://api.twelvedata.com/time_series"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none text-xs sm:text-sm font-mono text-slate-100" />
+        </div>
+
+        <div class="md:col-span-4">
+          <label for="apiKeyInput" class="block text-xs font-medium text-slate-300 mb-1">
+            Twelve Data API Kalit (apikey)
+          </label>
+          <div class="relative">
+            <input id="apiKeyInput" type="password"
+              placeholder="API kalitingizni kiriting"
+              class="w-full px-3 py-2 pr-16 rounded-xl bg-slate-950 border border-slate-700 focus:border-amber-500 focus:outline-none text-xs sm:text-sm font-mono text-slate-100" />
+            <button id="toggleKeyBtn" type="button"
+              class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">
+              Ko‘rish
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-3">
+          <button type="submit"
+            class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition">
+            Saqlash va Qo‘llash
+          </button>
+        </div>
+      </form>
+    </footer>
+
+  </div>
+
+  <script>
+    /**
+     * XAU/USD Signal Monitori
+     * - 10 soniyalik Client-Pull sikli (1 so'rov = 100 sham)
+     * - 5 ta texnik indikator (EMA, RSI, MACD, Bollinger, Stochastic) va 4/5 konsensus
+     * - Ovoz + Tebranish (Vibration API) + Nutq + Push bildirishnomalar
+     */
+    const POLL_SECONDS = 10;
+    const CANDLE_LIMIT = 100;
+    const DEFAULT_ENDPOINT = 'https://api.twelvedata.com/time_series';
+    const STORAGE_KEY = 'xauusd_compact_signal_config_v2';
+    const COOLDOWN_MS = 60000; // Anti-spam: bir xil signal uchun 60 soniya kutish
+
+    const state = {
+      endpoint: DEFAULT_ENDPOINT,
+      apiKey: '',
+      useLiveApi: false,
+      manualPaused: false,
+      soundEnabled: true,
+      vibrateEnabled: true,
+      voiceEnabled: true,
+      countdown: POLL_SECONDS,
+      candles: [],
+      dailyCredits: 0,
+      creditDay: new Date().toISOString().slice(0, 10),
+      lastAlertSig: '',
+      lastAlertAt: 0
+    };
+
+    const dom = {
+      modePill: document.getElementById('modePill'),
+      statusLine: document.getElementById('statusLine'),
+      pauseResumeBtn: document.getElementById('pauseResumeBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      vibrateToggleBtn: document.getElementById('vibrateToggleBtn'),
+      pushToggleBtn: document.getElementById('pushToggleBtn'),
+      voiceToggleBtn: document.getElementById('voiceToggleBtn'),
+      refreshNowBtn: document.getElementById('refreshNowBtn'),
+      infoBanner: document.getElementById('infoBanner'),
+      infoBannerText: document.getElementById('infoBannerText'),
+      closeBannerBtn: document.getElementById('closeBannerBtn'),
+      candleCountBadge: document.getElementById('candleCountBadge'),
+      priceText: document.getElementById('priceText'),
+      priceDeltaText: document.getElementById('priceDeltaText'),
+      timerText: document.getElementById('timerText'),
+      creditsText: document.getElementById('creditsText'),
+      currentStateCard: document.getElementById('currentStateCard'),
+      consensusBadge: document.getElementById('consensusBadge'),
+      currentSignalText: document.getElementById('currentSignalText'),
+      currentSignalHint: document.getElementById('currentSignalHint'),
+      votesSummary: document.getElementById('votesSummary'),
+      forecastCard: document.getElementById('forecastCard'),
+      confidenceBadge: document.getElementById('confidenceBadge'),
+      forecastDirectionText: document.getElementById('forecastDirectionText'),
+      forecastNoteText: document.getElementById('forecastNoteText'),
+      tpSlText: document.getElementById('tpSlText'),
+      lastUpdateClock: document.getElementById('lastUpdateClock'),
+      indicatorsList: document.getElementById('indicatorsList'),
+      apiForm: document.getElementById('apiForm'),
+      apiUrlInput: document.getElementById('apiUrlInput'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      toggleKeyBtn: document.getElementById('toggleKeyBtn'),
+      useDemoBtn: document.getElementById('useDemoBtn')
+    };
+
+    // --- Xabarnoma banneri ---
+    function showBanner(msg, tone = 'info') {
+      const palette = {
+        info: 'bg-slate-900 border-slate-700 text-slate-200',
+        warn: 'bg-amber-950/70 border-amber-600/50 text-amber-200',
+        err: 'bg-rose-950/70 border-rose-600/50 text-rose-200',
+        ok: 'bg-emerald-950/70 border-emerald-600/50 text-emerald-200'
+      };
+      dom.infoBanner.className = `rounded-xl border px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3 ${palette[tone] || palette.info}`;
+      dom.infoBannerText.textContent = msg;
+      dom.infoBanner.classList.remove('hidden');
+    }
+
+    dom.closeBannerBtn.addEventListener('click', () => {
+      dom.infoBanner.classList.add('hidden');
+    });
+
+    // --- Sozlamalarni saqlash va yuklash ---
+    function loadConfig() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (typeof cfg.endpoint === 'string' && cfg.endpoint.trim()) state.endpoint = cfg.endpoint.trim();
+        if (typeof cfg.apiKey === 'string') state.apiKey = cfg.apiKey.trim();
+        if (typeof cfg.useLiveApi === 'boolean') state.useLiveApi = cfg.useLiveApi && Boolean(state.apiKey);
+        if (typeof cfg.soundEnabled === 'boolean') state.soundEnabled = cfg.soundEnabled;
+        if (typeof cfg.vibrateEnabled === 'boolean') state.vibrateEnabled = cfg.vibrateEnabled;
+        if (typeof cfg.voiceEnabled === 'boolean') state.voiceEnabled = cfg.voiceEnabled;
+        const today = new Date().toISOString().slice(0, 10);
+        if (cfg.creditDay === today && typeof cfg.dailyCredits === 'number') {
+          state.dailyCredits = cfg.dailyCredits;
+          state.creditDay = today;
+        }
+      } catch (e) {
+        console.warn('Config load error:', e);
+      }
+    }
+
+    function saveConfig() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          endpoint: state.endpoint,
+          apiKey: state.apiKey,
+          useLiveApi: state.useLiveApi,
+          soundEnabled: state.soundEnabled,
+          vibrateEnabled: state.vibrateEnabled,
+          voiceEnabled: state.voiceEnabled,
+          dailyCredits: state.dailyCredits,
+          creditDay: state.creditDay
+        }));
+      } catch (e) {
+        console.warn('Config save error:', e);
+      }
+    }
+
+    function syncTopControlsUI() {
+      const isActiveLive = state.useLiveApi && Boolean(state.apiKey);
+      dom.modePill.textContent = isActiveLive ? 'JONLI API' : 'DEMO';
+      dom.modePill.className = isActiveLive
+        ? 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+      dom.pauseResumeBtn.textContent = state.manualPaused ? 'Davom etish' : 'Pauza';
+      dom.soundToggleBtn.textContent = `Ovoz: ${state.soundEnabled ? 'Yoqiq' : 'O‘chiq'}`;
+      dom.vibrateToggleBtn.textContent = `Tebranish: ${state.vibrateEnabled ? 'Yoqiq' : 'O‘chiq'}`;
+      dom.voiceToggleBtn.textContent = `Nutq: ${state.voiceEnabled ? 'Yoqiq' : 'O‘chiq'}`;
+
+      if (!('Notification' in window)) {
+        dom.pushToggleBtn.textContent = 'Push: Yo‘q';
+      } else if (Notification.permission === 'granted') {
+        dom.pushToggleBtn.textContent = 'Push: Faol';
+      } else {
+        dom.pushToggleBtn.textContent = 'Push: Yoqish';
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.creditDay !== today) {
+        state.creditDay = today;
+        state.dailyCredits = 0;
+      }
+      dom.creditsText.textContent = `Kredit: ${state.dailyCredits}/800`;
+    }
+
+    // --- Ovoz va Tebranish (Vibration API) bildirishnomalari ---
+    function triggerDeviceVibration(direction) {
+      if (!state.vibrateEnabled) return false;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          // BUY: qisqa ikki martalik tebranish
+          // SELL: uch martalik ogohlantiruvchi tebranish
+          // TEST: tugma bosilganda qisqa sinov tebranishi
+          const pattern = direction === 'BUY'
+            ? [220, 100, 220]
+            : direction === 'SELL'
+              ? [320, 100, 160, 100, 320]
+              : [150, 70, 150];
+          return navigator.vibrate(pattern);
+        } catch (e) {
+          return false;
+        }
+      }
+      return false;
+    }
+
+    function playGentleChime(direction) {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioContext();
+        const now = ctx.currentTime;
+        const notes = direction === 'BUY' ? [587.33, 880] : [587.33, 440];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const t0 = now + idx * 0.16;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.45);
+        });
+      } catch (e) {
+        // Brauzer autoplay cheklovi bo'lsa e'tiborsiz qoldiriladi
+      }
+    }
+
+    function speakGentleNote(direction, score, price) {
+      if (!state.voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const msg = `XAU USD ${direction} signali, ${score} dan 5 indikator tasdiqladi. Narx ${price.toFixed(2)}.`;
+        const utter = new SpeechSynthesisUtterance(msg);
+        utter.lang = 'en-US';
+        utter.rate = 1.0;
+        utter.volume = 0.7;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Nutq xatolarini e'tiborsiz qoldirish
+      }
+    }
+
+    function sendPushNote(direction, score, price, forecastDir) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        new Notification(`XAU/USD: ${direction} (${score}/5)`, {
+          body: `Narx: ${price.toFixed(2)} | 5m prognoz: ${forecastDir}`,
+          silent: true
+        });
+      } catch (e) {
+        // Push xatolarini e'tiborsiz qoldirish
+      }
+    }
+
+    function notifyActionableSignal(direction, score, price, forecastDir) {
+      const now = Date.now();
+      const sig = `${direction}-${score}`;
+      if (sig === state.lastAlertSig && (now - state.lastAlertAt) < COOLDOWN_MS) {
+        return;
+      }
+      state.lastAlertSig = sig;
+      state.lastAlertAt = now;
+
+      // Ovoz + Tebranish + Nutq + Push sinxron ishga tushiriladi
+      playGentleChime(direction);
+      triggerDeviceVibration(direction);
+      speakGentleNote(direction, score, price);
+      sendPushNote(direction, score, price, forecastDir);
+
+      showBanner(
+        `Tasdiqlangan ${direction} signali (${score}/5 indikator) — XAU/USD: ${price.toFixed(2)} | 5m prognoz: ${forecastDir}`,
+        direction === 'BUY' ? 'ok' : 'err'
+      );
+    }
+
+    // --- Demo 100 sham generatori ---
+    function seedDemoCandles() {
+      const arr = [];
+      let p = 2740.0;
+      const start = Date.now() - (CANDLE_LIMIT - 1) * 60000;
+      for (let i = 0; i < CANDLE_LIMIT; i++) {
+        const dt = new Date(start + i * 60000).toISOString().replace('T', ' ').slice(0, 19);
+        const drift = Math.sin(i / 7) * 0.65 + (Math.random() - 0.49) * 1.4;
+        const open = Number(p.toFixed(2));
+        const close = Number((open + drift).toFixed(2));
+        const high = Number((Math.max(open, close) + Math.random() * 0.7).toFixed(2));
+        const low = Number((Math.min(open, close) - Math.random() * 0.7).toFixed(2));
+        arr.push({ datetime: dt, open, high, low, close });
+        p = close;
+      }
+      return arr;
+    }
+
+    function advanceDemoCandles() {
+      if (state.candles.length < CANDLE_LIMIT) {
+        state.candles = seedDemoCandles();
+        return;
+      }
+      const last = state.candles[state.candles.length - 1];
+      const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const step = Math.sin(Date.now() / 20000) * 0.4 + (Math.random() - 0.49) * 1.1;
+      const nextClose = Number((last.close + step).toFixed(2));
+
+      if (last.datetime.slice(0, 16) === nowStr.slice(0, 16)) {
+        last.close = nextClose;
+        last.high = Number(Math.max(last.high, nextClose).toFixed(2));
+        last.low = Number(Math.min(last.low, nextClose).toFixed(2));
+        last.datetime = nowStr;
+      } else {
+        state.candles.push({
+          datetime: nowStr,
+          open: last.close,
+          high: Number(Math.max(last.close, nextClose).toFixed(2)),
+          low: Number(Math.min(last.close, nextClose).toFixed(2)),
+          close: nextClose
+        });
+        if (state.candles.length > CANDLE_LIMIT) state.candles.shift();
+      }
+    }
+
+    // --- Texnik indikatorlar (brauzer ichida 100 shamdan) ---
+    function emaSeries(values, period) {
+      const out = new Array(values.length).fill(null);
+      if (values.length < period) return out;
+      const k = 2 / (period + 1);
+      let sum = 0;
+      for (let i = 0; i < period; i++) sum += values[i];
+      let prev = sum / period;
+      out[period - 1] = prev;
+      for (let i = period; i < values.length; i++) {
+        prev = (values[i] - prev) * k + prev;
+        out[i] = prev;
+      }
+      return out;
+    }
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0;
+      let losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const d = closes[i] - closes[i - 1];
+        if (d >= 0) gains += d;
+        else losses -= d;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < closes.length; i++) {
+        const d = closes[i] - closes[i - 1];
+        avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+      }
+      if (avgLoss === 0) return 100;
+      return 100 - 100 / (1 + avgGain / avgLoss);
+    }
+
+    function calcMACD(closes) {
+      const e12 = emaSeries(closes, 12);
+      const e26 = emaSeries(closes, 26);
+      const macdLine = [];
+      for (let i = 0; i < closes.length; i++) {
+        if (e12[i] !== null && e26[i] !== null) {
+          macdLine.push(e12[i] - e26[i]);
+        }
+      }
+      const sigLine = emaSeries(macdLine, 9);
+      const macd = macdLine[macdLine.length - 1] ?? 0;
+      const signal = sigLine[sigLine.length - 1] ?? 0;
+      return { macd, signal, hist: macd - signal };
+    }
+
+    function calcBollinger(closes, period = 20, mult = 2) {
+      if (closes.length < period) return null;
+      const slice = closes.slice(-period);
+      const mid = slice.reduce((a, b) => a + b, 0) / period;
+      const variance = slice.reduce((a, b) => a + (b - mid) ** 2, 0) / period;
+      const sd = Math.sqrt(variance);
+      return { upper: mid + mult * sd, mid, lower: mid - mult * sd };
+    }
+
+    function calcStochastic(candles, kLen = 14, kSmooth = 3, dSmooth = 3) {
+      if (candles.length < kLen + kSmooth + dSmooth) return { k: 50, d: 50 };
+      const rawK = [];
+      for (let i = kLen - 1; i < candles.length; i++) {
+        const win = candles.slice(i - kLen + 1, i + 1);
+        const hi = Math.max(...win.map(c => c.high));
+        const lo = Math.min(...win.map(c => c.low));
+        rawK.push(hi === lo ? 50 : ((candles[i].close - lo) / (hi - lo)) * 100);
+      }
+      const kSmoothed = [];
+      for (let i = kSmooth - 1; i < rawK.length; i++) {
+        const win = rawK.slice(i - kSmooth + 1, i + 1);
+        kSmoothed.push(win.reduce((a, b) => a + b, 0) / kSmooth);
+      }
+      const dSmoothed = [];
+      for (let i = dSmooth - 1; i < kSmoothed.length; i++) {
+        const win = kSmoothed.slice(i - dSmooth + 1, i + 1);
+        dSmoothed.push(win.reduce((a, b) => a + b, 0) / dSmooth);
+      }
+      return {
+        k: kSmoothed[kSmoothed.length - 1] ?? 50,
+        d: dSmoothed[dSmoothed.length - 1] ?? 50
+      };
+    }
+
+    function evaluateMarket(candles) {
+      const closes = candles.map(c => c.close);
+      const price = closes[closes.length - 1];
+
+      // 1. EMA (9 / 21)
+      const e9s = emaSeries(closes, 9);
+      const e21s = emaSeries(closes, 21);
+      const e9 = e9s[e9s.length - 1] ?? price;
+      const e21 = e21s[e21s.length - 1] ?? price;
+      let emaSig = 'NEYTRAL';
+      if (e9 > e21 && price >= e9 * 0.9995) emaSig = 'BUY';
+      else if (e9 < e21 && price <= e9 * 1.0005) emaSig = 'SELL';
+
+      // 2. RSI (14)
+      const rsi = calcRSI(closes, 14);
+      let rsiSig = 'NEYTRAL';
+      if ((rsi > 52 && rsi < 78) || rsi <= 30) rsiSig = 'BUY';
+      else if ((rsi < 48 && rsi > 22) || rsi >= 78) rsiSig = 'SELL';
+
+      // 3. MACD (12, 26, 9)
+      const macd = calcMACD(closes);
+      let macdSig = 'NEYTRAL';
+      if (macd.macd > macd.signal && macd.hist >= 0) macdSig = 'BUY';
+      else if (macd.macd < macd.signal && macd.hist <= 0) macdSig = 'SELL';
+
+      // 4. Bollinger Bands (20, 2)
+      const bb = calcBollinger(closes, 20, 2);
+      let bbSig = 'NEYTRAL';
+      if (bb) {
+        const span = bb.upper - bb.lower || 1;
+        const pos = (price - bb.lower) / span;
+        if ((pos > 0.55 && pos < 0.95) || pos <= 0.12) bbSig = 'BUY';
+        else if ((pos < 0.45 && pos > 0.05) || pos >= 0.95) bbSig = 'SELL';
+      }
+
+      // 5. Stochastic (14, 3, 3)
+      const stoch = calcStochastic(candles, 14, 3, 3);
+      let stochSig = 'NEYTRAL';
+      if ((stoch.k > stoch.d && stoch.k < 82) || stoch.k <= 20) stochSig = 'BUY';
+      else if ((stoch.k < stoch.d && stoch.k > 18) || stoch.k >= 82) stochSig = 'SELL';
+
+      const items = [
+        { name: 'EMA (9/21)', value: `${e9.toFixed(2)} / ${e21.toFixed(2)}`, signal: emaSig },
+        { name: 'RSI (14)', value: rsi.toFixed(1), signal: rsiSig },
+        { name: 'MACD (12,26,9)', value: `${macd.hist >= 0 ? '+' : ''}${macd.hist.toFixed(2)}`, signal: macdSig },
+        { name: 'Bollinger (20,2)', value: bb ? `${bb.lower.toFixed(1)}–${bb.upper.toFixed(1)}` : '--', signal: bbSig },
+        { name: 'Stochastic (14,3,3)', value: `%K ${stoch.k.toFixed(0)} / %D ${stoch.d.toFixed(0)}`, signal: stochSig }
+      ];
+
+      const buyCount = items.filter(x => x.signal === 'BUY').length;
+      const sellCount = items.filter(x => x.signal === 'SELL').length;
+      const neutralCount = items.filter(x => x.signal === 'NEYTRAL').length;
+
+      // Qoida: >= 4/5 bir xil yo'nalish
+      let actionable = 'NEYTRAL';
+      let score = Math.max(buyCount, sellCount);
+      if (buyCount >= 4) actionable = 'BUY';
+      else if (sellCount >= 4) actionable = 'SELL';
+
+      // Keyingi 5 daqiqalik prognoz
+      const last5 = candles.slice(-5);
+      const m5Delta = last5[last5.length - 1].close - last5[0].open;
+      const atrSlice = candles.slice(-14).map(c => c.high - c.low);
+      const atr = atrSlice.reduce((a, b) => a + b, 0) / (atrSlice.length || 1);
+      const tpStep = Math.max(1.5, atr * 2.0);
+      const slStep = Math.max(1.0, atr * 1.3);
+
+      let forecastDir = 'NEYTRAL';
+      let confidence = 50 + Math.abs(buyCount - sellCount) * 7;
+      let tp = price;
+      let sl = price;
+
+      if (actionable === 'BUY') {
+        forecastDir = 'BUY';
+        confidence = score === 5 ? 88 : 76;
+        tp = price + tpStep;
+        sl = price - slStep;
+      } else if (actionable === 'SELL') {
+        forecastDir = 'SELL';
+        confidence = score === 5 ? 88 : 76;
+        tp = price - tpStep;
+        sl = price + slStep;
+      } else if (m5Delta > 0.6 && buyCount >= 3) {
+        forecastDir = 'EHTIMOL BUY';
+        confidence = 60;
+        tp = price + tpStep * 0.8;
+        sl = price - slStep;
+      } else if (m5Delta < -0.6 && sellCount >= 3) {
+        forecastDir = 'EHTIMOL SELL';
+        confidence = 60;
+        tp = price - tpStep * 0.8;
+        sl = price + slStep;
+      }
+
+      return {
+        price,
+        firstOpen: candles[0].open,
+        items,
+        buyCount,
+        sellCount,
+        neutralCount,
+        actionable,
+        score,
+        forecastDir,
+        confidence,
+        tp,
+        sl
+      };
+    }
+
+    function renderAll() {
+      if (!state.candles.length) return;
+      const res = evaluateMarket(state.candles);
+      const latest = state.candles[state.candles.length - 1];
+
+      dom.candleCountBadge.textContent = `${state.candles.length} / ${CANDLE_LIMIT} sham`;
+      dom.priceText.textContent = res.price.toFixed(2);
+
+      const pct = ((res.price - res.firstOpen) / res.firstOpen) * 100;
+      dom.priceDeltaText.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+      dom.priceDeltaText.className = `text-xs font-mono font-semibold px-2 py-0.5 rounded-lg ${
+        pct >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+      }`;
+
+      dom.votesSummary.textContent = `BUY: ${res.buyCount} • SELL: ${res.sellCount} • NEYTRAL: ${res.neutralCount}`;
+      dom.consensusBadge.textContent = `${res.score} / 5`;
+      dom.lastUpdateClock.textContent = latest.datetime.split(' ')[1] || latest.datetime;
+
+      // Hozirgi holat kartasi
+      dom.currentStateCard.className = 'rounded-2xl bg-slate-900/90 border p-4 flex flex-col justify-between transition-colors border-slate-800';
+      if (res.actionable === 'BUY') {
+        dom.currentStateCard.classList.replace('border-slate-800', 'border-emerald-500/60');
+        dom.currentSignalText.textContent = 'KUCHLI BUY ▲';
+        dom.currentSignalText.className = 'text-2xl font-extrabold tracking-tight text-emerald-400';
+        dom.currentSignalHint.textContent = `${res.buyCount}/5 indikator sotib olishni tasdiqladi.`;
+        dom.consensusBadge.className = 'font-mono font-bold px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300';
+      } else if (res.actionable === 'SELL') {
+        dom.currentStateCard.classList.replace('border-slate-800', 'border-rose-500/60');
+        dom.currentSignalText.textContent = 'KUCHLI SELL ▼';
+        dom.currentSignalText.className = 'text-2xl font-extrabold tracking-tight text-rose-400';
+        dom.currentSignalHint.textContent = `${res.sellCount}/5 indikator sotishni tasdiqladi.`;
+        dom.consensusBadge.className = 'font-mono font-bold px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300';
+      } else {
+        dom.currentSignalText.textContent = 'NEYTRAL / KUTILMOQDA';
+        dom.currentSignalText.className = 'text-2xl font-extrabold tracking-tight text-slate-200';
+        dom.currentSignalHint.textContent = '4/5 tasdiq yetarli emas — signal berilmaydi.';
+        dom.consensusBadge.className = 'font-mono font-bold px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300';
+      }
+
+      // 5 daqiqalik prognoz kartasi
+      dom.confidenceBadge.textContent = `Ishonch: ${res.confidence}%`;
+      dom.forecastCard.className = 'rounded-2xl bg-slate-900/90 border p-4 flex flex-col justify-between transition-colors border-slate-800';
+      if (res.forecastDir.includes('BUY')) {
+        dom.forecastCard.classList.replace('border-slate-800', 'border-emerald-500/40');
+        dom.forecastDirectionText.textContent = `${res.forecastDir} ▲`;
+        dom.forecastDirectionText.className = 'text-2xl font-extrabold tracking-tight text-emerald-400';
+        dom.tpSlText.textContent = `TP: ${res.tp.toFixed(2)} | SL: ${res.sl.toFixed(2)}`;
+      } else if (res.forecastDir.includes('SELL')) {
+        dom.forecastCard.classList.replace('border-slate-800', 'border-rose-500/40');
+        dom.forecastDirectionText.textContent = `${res.forecastDir} ▼`;
+        dom.forecastDirectionText.className = 'text-2xl font-extrabold tracking-tight text-rose-400';
+        dom.tpSlText.textContent = `TP: ${res.tp.toFixed(2)} | SL: ${res.sl.toFixed(2)}`;
+      } else {
+        dom.forecastDirectionText.textContent = 'NEYTRAL';
+        dom.forecastDirectionText.className = 'text-2xl font-extrabold tracking-tight text-slate-200';
+        dom.tpSlText.textContent = 'TP: --.-- | SL: --.--';
+      }
+
+      // 5 ta indikator kartasi
+      dom.indicatorsList.innerHTML = res.items.map(ind => {
+        const badgeClass = ind.signal === 'BUY'
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : ind.signal === 'SELL'
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            : 'bg-slate-800 text-slate-400 border-slate-700';
+
+        return `
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-slate-300">${ind.name}</span>
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-md border ${badgeClass}">${ind.signal}</span>
+            </div>
+            <div class="text-sm font-mono font-bold text-white">${ind.value}</div>
+          </div>
+        `;
+      }).join('');
+
+      if (res.actionable === 'BUY' || res.actionable === 'SELL') {
+        notifyActionableSignal(res.actionable, res.score, res.price, res.forecastDir);
+      }
+    }
+
+    // --- Twelve Data API (1 so'rov = 100 sham) yoki Demo ---
+    async function fetchCycleData() {
+      const usingLive = state.useLiveApi && Boolean(state.apiKey);
+
+      if (!usingLive) {
+        advanceDemoCandles();
+        dom.statusLine.textContent = 'Demo rejim (10s) • 100 simulyatsiya shami • Kredit sarflanmaydi';
+        renderAll();
+        return;
+      }
+
+      try {
+        const url = new URL(state.endpoint);
+        url.searchParams.set('symbol', 'XAU/USD');
+        url.searchParams.set('interval', '1min');
+        url.searchParams.set('outputsize', String(CANDLE_LIMIT));
+        url.searchParams.set('apikey', state.apiKey);
+
+        const resp = await fetch(url.toString());
+        const json = await resp.json();
+
+        if (!resp.ok || json.status === 'error' || !Array.isArray(json.values)) {
+          throw new Error(json.message || `HTTP ${resp.status}`);
+        }
+
+        state.dailyCredits += 1;
+        saveConfig();
+        syncTopControlsUI();
+
+        state.candles = json.values
+          .slice(0, CANDLE_LIMIT)
+          .map(v => ({
+            datetime: v.datetime,
+            open: Number(v.open),
+            high: Number(v.high),
+            low: Number(v.low),
+            close: Number(v.close)
+          }))
+          .reverse();
+
+        dom.statusLine.textContent = 'Jonli Twelve Data API (10s) • 1 so‘rov/sikl • 100 sham';
+        renderAll();
+      } catch (err) {
+        showBanner(`Twelve Data so‘rov xatosi: ${err.message}`, 'err');
+        dom.statusLine.textContent = `Xatolik: ${err.message}`;
+      }
+    }
+
+    // --- 10 soniyalik taymer + sahifa yashiringanda pauza ---
+    function startLoop() {
+      setInterval(() => {
+        if (document.visibilityState === 'hidden') {
+          dom.timerText.textContent = 'Kredit tejalmoqda (tab yashirin)';
+          return;
+        }
+        if (state.manualPaused) {
+          dom.timerText.textContent = 'Pauzada';
+          return;
+        }
+
+        state.countdown -= 1;
+        if (state.countdown <= 0) {
+          state.countdown = POLL_SECONDS;
+          fetchCycleData();
+        }
+        dom.timerText.textContent = `Keyingi so‘rov: ${state.countdown}s`;
+      }, 1000);
+    }
+
+    // --- Event Listeners ---
+    dom.pauseResumeBtn.addEventListener('click', () => {
+      state.manualPaused = !state.manualPaused;
+      syncTopControlsUI();
+    });
+
+    dom.soundToggleBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveConfig();
+      syncTopControlsUI();
+    });
+
+    dom.vibrateToggleBtn.addEventListener('click', () => {
+      state.vibrateEnabled = !state.vibrateEnabled;
+      saveConfig();
+      syncTopControlsUI();
+
+      if (state.vibrateEnabled) {
+        const supported = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+        if (supported) {
+          triggerDeviceVibration('TEST');
+        } else {
+          showBanner('Ushbu qurilma yoki brauzer tebranishni (Vibration API) qo‘llab-quvvatlamaydi — ovozli signal faol qoladi.', 'warn');
+        }
+      }
+    });
+
+    dom.voiceToggleBtn.addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      saveConfig();
+      syncTopControlsUI();
+    });
+
+    dom.pushToggleBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showBanner('Ushbu brauzer Notification API ni qo‘llab-quvvatlamaydi.', 'warn');
+        return;
+      }
+      if (Notification.permission === 'default') {
+        await Notification.requestPermission();
+        syncTopControlsUI();
+      } else if (Notification.permission === 'denied') {
+        showBanner('Brauzer sozlamalarida Push-bildirishnoma bloklangan.', 'warn');
+      }
+    });
+
+    dom.refreshNowBtn.addEventListener('click', () => {
+      state.countdown = POLL_SECONDS;
+      dom.timerText.textContent = `Keyingi so‘rov: ${state.countdown}s`;
+      fetchCycleData();
+    });
+
+    dom.toggleKeyBtn.addEventListener('click', () => {
+      const hidden = dom.apiKeyInput.type === 'password';
+      dom.apiKeyInput.type = hidden ? 'text' : 'password';
+      dom.toggleKeyBtn.textContent = hidden ? 'Yashirish' : 'Ko‘rish';
+    });
+
+    dom.apiForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.endpoint = dom.apiUrlInput.value.trim() || DEFAULT_ENDPOINT;
+      state.apiKey = dom.apiKeyInput.value.trim();
+      state.useLiveApi = Boolean(state.apiKey);
+      state.manualPaused = false;
+      state.countdown = POLL_SECONDS;
+      state.lastAlertSig = '';
+      saveConfig();
+      syncTopControlsUI();
+
+      if (state.useLiveApi) {
+        showBanner('API manzil va kalit saqlandi. Jonli Twelve Data so‘rovi boshlandi.', 'ok');
+      } else {
+        showBanner('API kalit kiritilmadi — Demo rejim faol.', 'warn');
+      }
+      fetchCycleData();
+    });
+
+    dom.useDemoBtn.addEventListener('click', () => {
+      state.useLiveApi = false;
+      state.manualPaused = false;
+      state.countdown = POLL_SECONDS;
+      state.lastAlertSig = '';
+      saveConfig();
+      syncTopControlsUI();
+      showBanner('Demo rejimga o‘tildi (API kredit sarflanmaydi).', 'info');
+      fetchCycleData();
+    });
+
+    window.addEventListener('load', () => {
+      loadConfig();
+      dom.apiUrlInput.value = state.endpoint;
+      dom.apiKeyInput.value = state.apiKey;
+      syncTopControlsUI();
+      fetchCycleData();
+      startLoop();
+    });
+  </script>
+</body>
+</html>
